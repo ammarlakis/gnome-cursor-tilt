@@ -2,8 +2,13 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*.*.*"
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: cursor-tilt-release
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -11,59 +16,97 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - name: Checkout
+      - name: Checkout the latest master
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: master
           fetch-depth: 0
-          persist-credentials: false
-
-      - name: Validate tag
-        shell: bash
-        run: |
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Expected a release tag in vMAJOR.MINOR.PATCH format" >&2
-            exit 1
-          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e  # v6.4.0
         with:
           node-version: "24"
 
+      - name: Set up git-cliff
+        uses: taiki-e/install-action@v2.90.8
+        with:
+          tool: git-cliff@2.14.2
+          fallback: none
+
+      - name: Prepare release
+        id: prepare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(git cliff --offline --unreleased --bumped-version)"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "git-cliff did not return a release tag: $tag" >&2
+            exit 1
+          fi
+
+          mkdir -p dist
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            released_tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
+            if grep -Fxq -- "$tag" <<< "$released_tags"; then
+              echo "$tag is already published."
+              exit 0
+            fi
+            git checkout --detach "refs/tags/$tag"
+            git cliff --offline --current --strip all --output dist/RELEASE_NOTES.md
+          else
+            git cliff --offline --unreleased --tag "$tag" --strip all --output dist/RELEASE_NOTES.md
+            git cliff --offline --tag "$tag" --output CHANGELOG.md
+            node --input-type=module <<'JS'
+          import {readFileSync, writeFileSync} from 'node:fs';
+
+          const file = 'src/metadata.json';
+          const metadata = JSON.parse(readFileSync(file, 'utf8'));
+          if (!Number.isSafeInteger(metadata.version) || !Number.isSafeInteger(metadata.version + 1))
+            throw new Error('Invalid GNOME extension build number');
+          metadata.version += 1;
+          writeFileSync(file, JSON.stringify(metadata, null, 2) + '\n');
+          JS
+            echo "new_tag=true" >> "$GITHUB_OUTPUT"
+          fi
+          test -s dist/RELEASE_NOTES.md
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: Install packaging tools
+        if: steps.prepare.outputs.tag != ''
         run: sudo apt-get update && sudo apt-get install -y libglib2.0-bin zip unzip
 
       - name: Test and package extension
+        if: steps.prepare.outputs.tag != ''
         run: |
           node --check src/extension.js
           node --check src/prefs.js
           node tests/motion.test.js
           bash scripts/package.sh
-
-      - name: Generate release notes
-        id: release_notes
-        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff  # v4.9.1
-        with:
-          args: --latest --strip all --offline --output dist/RELEASE_NOTES.md
-
-      - name: Verify release notes and generate checksum
-        env:
-          NOTES_VERSION: ${{ steps.release_notes.outputs.version }}
-        run: |
-          if [[ "$NOTES_VERSION" != "$GITHUB_REF_NAME" ]]; then
-            echo "Release notes version does not match the pushed tag" >&2
-            exit 1
-          fi
-          test -s dist/RELEASE_NOTES.md
           cd dist
           sha256sum -- *.shell-extension.zip > SHA256SUMS
 
+      - name: Commit changelog and push release tag
+        if: steps.prepare.outputs.new_tag == 'true'
+        env:
+          TAG: ${{ steps.prepare.outputs.tag }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- CHANGELOG.md src/metadata.json
+          git commit -m "chore(release): prepare for $TAG"
+          git tag "$TAG"
+          git push --atomic origin HEAD:master "refs/tags/$TAG"
+
       - name: Publish GitHub Release
+        if: steps.prepare.outputs.tag != ''
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v3.0.3
         with:
+          tag_name: ${{ steps.prepare.outputs.tag }}
           body_path: dist/RELEASE_NOTES.md
           files: |
             dist/*.shell-extension.zip

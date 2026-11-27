@@ -37,3 +37,8 @@ commit_parsers = [
 use_branch_tags = true
 topo_order_commits = true
 sort_commits = "oldest"
+
+[bump]
+initial_tag = "v0.1.0"
+features_always_bump_minor = true
+breaking_always_bump_major = true

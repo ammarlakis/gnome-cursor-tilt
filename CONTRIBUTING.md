@@ -6,9 +6,14 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) so git-cliff ca
 
 ## Releases
 
-1. Increment the integer `version` in `src/metadata.json` for each new extension bundle. GNOME uses it to order extension updates.
-2. Run `just package` and test the bundle in GNOME.
-3. Preview release notes with `git cliff --unreleased --tag v0.1.0`, replacing the example tag with the intended version.
-4. Push the release commit and its `vMAJOR.MINOR.PATCH` tag. GitHub Actions builds the ZIP, generates release notes with git-cliff, and attaches the ZIP and checksum to the GitHub Release.
+Push release-worthy changes to `master`. GitHub Actions uses git-cliff to choose the next version from Conventional Commits, starting at `v0.1.0`. It tests and packages the extension, updates the changelog and GNOME's integer build number, then pushes a release commit and tag. The GitHub Release includes the ZIP, its SHA-256 checksum, and the release notes.
 
-Run `just changelog` to regenerate `CHANGELOG.md` from Git history.
+Preview the next release locally:
+
+```sh
+git cliff --unreleased --bumped-version --offline
+git cliff --unreleased --bump --offline
+just package
+```
+
+Rerun the Release workflow if publishing fails after the tag was pushed. The workflow can publish from the existing tag without advancing the build number again.
