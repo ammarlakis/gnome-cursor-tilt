@@ -17,3 +17,7 @@ just package
 ```
 
 Rerun the Release workflow if publishing fails after the tag was pushed. The workflow can publish from the existing tag without advancing the build number again.
+
+## GNOME Extensions review
+
+Run `just package-review` to build the upload ZIP in `dist/review/`. The review bundle leaves out the numeric build number assigned by GNOME Extensions. Validate the ZIP with [Shexli](https://extensions.gnome.org/upload/) and check the [review guidelines](https://gjs.guide/extensions/review-guidelines/review-guidelines.html) before uploading it.

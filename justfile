@@ -9,5 +9,8 @@ check:
 package: check
     bash scripts/package.sh
 
+package-review: check
+    bash scripts/package.sh --review
+
 changelog:
     git cliff --output CHANGELOG.md

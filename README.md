@@ -4,13 +4,15 @@ Cursor Tilt is a GNOME Shell extension that rotates your current cursor as you m
 
 ## Install
 
-Cursor Tilt targets **GNOME Shell 51 on Wayland**. Download `cursor-tilt@local.shell-extension.zip` from the [latest release](https://github.com/ammarlakis/cursor-tilt/releases/latest) and run:
+Cursor Tilt targets **GNOME Shell 51 on Wayland**. Download `cursor-tilt@ammarlakis.github.io.shell-extension.zip` from the [latest release](https://github.com/ammarlakis/gnome-cursor-tilt/releases/latest) and run:
 
 ```sh
-gnome-extensions install cursor-tilt@local.shell-extension.zip
+gnome-extensions install cursor-tilt@ammarlakis.github.io.shell-extension.zip
 ```
 
 Log out and back in so GNOME can discover the extension. Open the **Extensions** app and enable **Cursor Tilt**.
+
+If you installed v0.1.0, disable and uninstall `cursor-tilt@local` before installing the new bundle. Cursor Tilt uses the same GSettings path, so your preferences carry over.
 
 ## Settings
 

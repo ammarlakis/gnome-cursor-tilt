@@ -10,7 +10,7 @@ import {filterVelocity, nextTilt} from './motion.js';
 const PAINT_TIMEOUT_US = 80000;
 
 const CursorContent = GObject.registerClass({
-  GTypeName: 'CursorTiltContent',
+  GTypeName: 'AmmarlakisCursorTiltContent',
   Implements: [Clutter.Content],
 }, class CursorContent extends GObject.Object {
   setTexture(texture) {
@@ -45,7 +45,7 @@ export default class CursorTilt extends Extension {
 
     this._timeline = Clutter.Timeline.new_for_actor(global.stage, 1000);
     this._timeline.repeat_count = -1;
-    this._timeline.connect('new-frame', () => {
+    this._frameId = this._timeline.connect('new-frame', () => {
       try {
         this._updateFrame();
       } catch (error) {
@@ -186,11 +186,16 @@ export default class CursorTilt extends Extension {
   disable() {
     Main.sessionMode.disconnect(this._modeId);
     this._tracker.disconnect(this._cursorChangedId);
+    this._timeline.disconnect(this._frameId);
     if (this._positionId)
       this._tracker.disconnect(this._positionId);
     this._restoreCursor();
     this._actor.destroy();
     this._motionSettings = null;
-    this._timeline = this._actor = this._content = this._tracker = this._seat = null;
+    this._timeline = null;
+    this._actor = null;
+    this._content = null;
+    this._tracker = null;
+    this._seat = null;
   }
 }
