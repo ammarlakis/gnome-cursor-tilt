@@ -1,0 +1,11 @@
+{
+  "uuid": "cursor-tilt@local",
+  "name": "Cursor Tilt",
+  "description": "Tilt the current cursor image around its hotspot as the pointer moves.",
+  "shell-version": [
+    "51"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.cursor-tilt",
+  "version": 6,
+  "url": "https://github.com/ammarlakis/cursor-tilt"
+}

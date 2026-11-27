@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate tag
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a release tag in vMAJOR.MINOR.PATCH format" >&2
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e  # v6.4.0
+        with:
+          node-version: "24"
+
+      - name: Install packaging tools
+        run: sudo apt-get update && sudo apt-get install -y libglib2.0-bin zip unzip
+
+      - name: Test and package extension
+        run: |
+          node --check src/extension.js
+          node --check src/prefs.js
+          node tests/motion.test.js
+          bash scripts/package.sh
+
+      - name: Generate release notes
+        id: release_notes
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff  # v4.9.1
+        with:
+          args: --latest --strip all --offline --output dist/RELEASE_NOTES.md
+
+      - name: Verify release notes and generate checksum
+        env:
+          NOTES_VERSION: ${{ steps.release_notes.outputs.version }}
+        run: |
+          if [[ "$NOTES_VERSION" != "$GITHUB_REF_NAME" ]]; then
+            echo "Release notes version does not match the pushed tag" >&2
+            exit 1
+          fi
+          test -s dist/RELEASE_NOTES.md
+          cd dist
+          sha256sum -- *.shell-extension.zip > SHA256SUMS
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v3.0.3
+        with:
+          body_path: dist/RELEASE_NOTES.md
+          files: |
+            dist/*.shell-extension.zip
+            dist/SHA256SUMS
+          fail_on_unmatched_files: true

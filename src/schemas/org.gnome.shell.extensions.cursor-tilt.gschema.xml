@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.cursor-tilt" path="/org/gnome/shell/extensions/cursor-tilt/">
+    <key name="follow-direction" type="b">
+      <default>true</default>
+      <summary>Turn toward the direction of pointer movement</summary>
+    </key>
+    <key name="alignment-offset" type="d">
+      <range min="-180" max="180"/>
+      <default>0.0</default>
+      <summary>Clockwise correction to the movement heading, in degrees</summary>
+    </key>
+    <key name="maximum-turn-angle" type="d">
+      <range min="10" max="180"/>
+      <default>180.0</default>
+      <summary>Maximum rotation in direction-following mode, in degrees</summary>
+    </key>
+    <key name="maximum-tilt" type="d">
+      <range min="2" max="35"/>
+      <default>16.0</default>
+      <summary>Maximum tilt in degrees</summary>
+    </key>
+    <key name="sensitivity" type="d">
+      <range min="25" max="250"/>
+      <default>125.0</default>
+      <summary>Tilt sensitivity as a percentage</summary>
+    </key>
+    <key name="settling-time" type="d">
+      <range min="40" max="220"/>
+      <default>95.0</default>
+      <summary>Return-to-center response time in milliseconds</summary>
+    </key>
+  </schema>
+</schemalist>
