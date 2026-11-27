@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.1] - 2026-11-27
+
+### Bug Fixes
+
+- Prepare Cursor Tilt for GNOME Extensions review
+
 ## [0.1.0] - 2026-11-27
 
 ### Features
