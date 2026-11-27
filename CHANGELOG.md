@@ -10,3 +10,5 @@
 ### Bug Fixes
 
 - Yield to the native cursor when GNOME changes its shape during a turn.
+- Keep the native pointer visible until the tilted sprite paints and restore it if painting stalls.
+- Request composited frames while the tilted cursor is drawn over maximized windows.

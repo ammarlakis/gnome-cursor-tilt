@@ -7,6 +7,8 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {filterVelocity, nextTilt} from './motion.js';
 
+const PAINT_TIMEOUT_US = 80000;
+
 const CursorContent = GObject.registerClass({
   GTypeName: 'CursorTiltContent',
   Implements: [Clutter.Content],
@@ -15,6 +17,7 @@ const CursorContent = GObject.registerClass({
     if (this.texture === texture)
       return;
     this.texture = texture;
+    this.lastPaintTime = 0;
     this.invalidate();
   }
 
@@ -26,6 +29,7 @@ const CursorContent = GObject.registerClass({
     const image = new Clutter.TextureNode(this.texture, null, minFilter, magFilter);
     image.add_rectangle(actor.get_content_box());
     node.add_child(image);
+    this.lastPaintTime = GLib.get_monotonic_time();
   }
 });
 
@@ -131,14 +135,28 @@ export default class CursorTilt extends Extension {
     const width = texture.get_width();
     const height = texture.get_height();
     this._content.setTexture(texture);
-    this._actor.set_size(width / scale, height / scale);
-    this._actor.set_pivot_point(hotX / width, hotY / height);
-    this._actor.set_position(x - hotX / scale, y - hotY / scale);
-    this._actor.rotation_angle_z = this._angle;
+    const lastPaint = this._content.lastPaintTime;
+    if (this._hidden && (!lastPaint || now - lastPaint > PAINT_TIMEOUT_US)) {
+      this._restoreCursor();
+      return;
+    }
 
-    if (!this._hidden) {
+    this._actor.set_size(width * scale, height * scale);
+    this._actor.set_pivot_point(hotX / width, hotY / height);
+    this._actor.set_position(x - hotX * scale, y - hotY * scale);
+    this._actor.rotation_angle_z = lastPaint ? this._angle : 0;
+
+    if (!this._actor.visible) {
+      // The tilted sprite needs a composited frame even over a scanout window.
+      global.compositor.disable_unredirect();
+      this._inhibitedUnredirect = true;
       global.stage.set_child_above_sibling(this._actor, null);
       this._actor.show();
+      this._actor.queue_redraw();
+    }
+
+    // Keep the native cursor until Clutter has painted the current sprite.
+    if (!this._hidden && lastPaint) {
       this._hidden = true;
       this._tracker.inhibit_cursor_visibility();
     }
@@ -150,6 +168,10 @@ export default class CursorTilt extends Extension {
     this._velocity = null;
     this._angle = 0;
     this._actor.hide();
+    if (this._inhibitedUnredirect) {
+      this._inhibitedUnredirect = false;
+      global.compositor.enable_unredirect();
+    }
     this._content.setTexture(null);
     if (this._hidden) {
       this._hidden = false;

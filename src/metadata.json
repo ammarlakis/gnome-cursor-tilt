@@ -6,6 +6,6 @@
     "51"
   ],
   "settings-schema": "org.gnome.shell.extensions.cursor-tilt",
-  "version": 6,
+  "version": 8,
   "url": "https://github.com/ammarlakis/cursor-tilt"
 }
