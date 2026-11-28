@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -79,6 +80,24 @@ export default class CursorTilt extends Extension {
     });
   }
 
+  _getCursorScale(x, y) {
+    const spriteScale = this._tracker.get_scale();
+    const monitor = Main.layoutManager.monitors.find(m =>
+      x >= m.x && x < m.x + m.width && y >= m.y && y < m.y + m.height);
+    const themeScale = Math.ceil(monitor?.geometry_scale ?? 1);
+    if (themeScale <= 1 || spriteScale !== 1)
+      return spriteScale;
+
+    // Mutter sizes the Shell's themed cursor with a viewport, which the
+    // tracker does not expose. Application surfaces already supply their scale.
+    const picked = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x, y);
+    for (let actor = picked; actor; actor = actor.get_parent()) {
+      if (actor instanceof Meta.WindowActor)
+        return spriteScale;
+    }
+    return 1 / themeScale;
+  }
+
   _updateFrame() {
     const [x, y] = global.get_pointer();
     const now = GLib.get_monotonic_time();
@@ -130,7 +149,7 @@ export default class CursorTilt extends Extension {
       return;
     }
 
-    const scale = this._tracker.get_scale();
+    const scale = this._getCursorScale(x, y);
     const [hotX, hotY] = this._tracker.get_hot();
     const width = texture.get_width();
     const height = texture.get_height();
