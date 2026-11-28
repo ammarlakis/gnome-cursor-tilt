@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.2] - 2026-11-28
+
+### Bug Fixes
+
+- Match GNOME cursor size on scaled displays
+
 ## [0.1.1] - 2026-11-27
 
 ### Bug Fixes
