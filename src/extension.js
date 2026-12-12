@@ -14,11 +14,14 @@ const CursorContent = GObject.registerClass({
   GTypeName: 'AmmarlakisCursorTiltContent',
   Implements: [Clutter.Content],
 }, class CursorContent extends GObject.Object {
-  setTexture(texture) {
+  setTexture(texture, keepPaintTime = false) {
     if (this.texture === texture)
       return;
     this.texture = texture;
-    this.lastPaintTime = 0;
+    // During a shape change the existing overlay is already on screen.
+    // Keep its paint deadline until the replacement is drawn.
+    if (!keepPaintTime)
+      this.lastPaintTime = 0;
     this.invalidate();
   }
 
@@ -69,15 +72,7 @@ export default class CursorTilt extends Extension {
         this._timeline.start();
       }
     });
-    this._watchCursorChanges();
     this._modeId = Main.sessionMode.connect('updated', () => this._restoreCursor());
-  }
-
-  _watchCursorChanges() {
-    this._cursorChangedId = this._tracker.connect('cursor-changed', () => {
-      if (this._hidden)
-        this._cursorChanged = true;
-    });
   }
 
   _getCursorScale(x, y) {
@@ -108,8 +103,7 @@ export default class CursorTilt extends Extension {
     this._lastY = y;
     this._lastTime = now;
 
-    // Return ownership to Mutter before drawing the old cursor on another frame.
-    if (this._cursorChanged || Main.sessionMode.isLocked || Main.magnifier.isActive() ||
+    if (Main.sessionMode.isLocked || Main.magnifier.isActive() ||
         (!this._hidden && !this._tracker.get_pointer_visible())) {
       this._restoreCursor();
       return;
@@ -153,7 +147,7 @@ export default class CursorTilt extends Extension {
     const [hotX, hotY] = this._tracker.get_hot();
     const width = texture.get_width();
     const height = texture.get_height();
-    this._content.setTexture(texture);
+    this._content.setTexture(texture, this._hidden);
     const lastPaint = this._content.lastPaintTime;
     if (this._hidden && (!lastPaint || now - lastPaint > PAINT_TIMEOUT_US)) {
       this._restoreCursor();
@@ -183,7 +177,6 @@ export default class CursorTilt extends Extension {
 
   _restoreCursor() {
     this._timeline.stop();
-    this._cursorChanged = false;
     this._velocity = null;
     this._angle = 0;
     this._actor.hide();
@@ -204,7 +197,6 @@ export default class CursorTilt extends Extension {
 
   disable() {
     Main.sessionMode.disconnect(this._modeId);
-    this._tracker.disconnect(this._cursorChangedId);
     this._timeline.disconnect(this._frameId);
     if (this._positionId)
       this._tracker.disconnect(this._positionId);
