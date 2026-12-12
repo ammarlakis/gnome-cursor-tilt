@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.3] - 2026-12-12
+
+### Bug Fixes
+
+- Preserve tilt when the cursor changes shape
+
 ## [0.1.2] - 2026-11-28
 
 ### Bug Fixes
